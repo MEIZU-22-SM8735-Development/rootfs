@@ -1,0 +1,7 @@
+#!/bin/sh
+# Start the managed KDE session as the ordinary desktop user M2582.
+set -eu
+if [ "$(id -u)" -eq 0 ]; then
+    exec systemctl start plasma-session.service
+fi
+exec sudo systemctl start plasma-session.service

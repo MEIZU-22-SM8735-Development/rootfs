@@ -1,0 +1,14 @@
+[Unit]
+Description=Set the M2582 panel to the agreed 150/8191 backlight after the desktop sets a mode
+After=plasma-session.service
+Wants=plasma-session.service
+
+[Service]
+Type=simple
+# Brightness writes only reach the DDIC once the panel is prepared, so retry
+# until the DSI link is up.  Never go above level 320 (user's hard limit).
+ExecStart=/bin/sh -c 'b=/sys/class/backlight/ae94000.dsi.0/brightness; for i in $(seq 1 60); do echo 150 > "$b" 2>/dev/null && break; sleep 1; done; while [ -e "$b" ]; do v=$(cat "$b"); if [ "$v" -gt 320 ]; then echo 320 > "$b"; fi; sleep 2; done'
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,16 @@
+[Unit]
+Description=M2582: first-stage init handed over to systemd successfully
+Documentation=file:/root/arch-bringup/README.md
+# The only job of this unit is to delete /etc/arch-init-state. Stage 1
+# increments it on every systemd attempt; two attempts in a row that never
+# reach this unit make stage 1 fall back to the login shell, because there is
+# no second entry point on this board when systemd dies as PID 1.
+After=basic.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/rm -f /etc/arch-init-state
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

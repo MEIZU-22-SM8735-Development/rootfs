@@ -1,0 +1,69 @@
+#!/bin/sh
+# M2582: stage 1 /sbin/init for Arch Linux ARM.
+#
+# The initramfs /init moves the API mounts aside and hands over the real root
+# with switch_root. A chroot plus pivot_root is not an acceptable substitute:
+# the initramfs rootfs cannot be pivoted, the system then stays in a chroot,
+# and the kernel refuses UPower's PrivateUsers= with EPERM.
+#
+# Why it still offers a login shell instead of exec'ing systemd directly: when
+# systemd dies as PID 1 there is no second entry point on this board (the
+# initramfs rescue shell only appears when the root has no /sbin/init), and the
+# only way back is pressing keys for fastboot. So stage 1 runs agetty until
+# systemd has been proven on the device and /sbin/init can point at it again.
+#
+# Upgrading or reverting does not need a reflash: /sbin/init is a symlink.
+
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+export PATH
+
+KMSG=/dev/kmsg
+TTY=/dev/ttyGS0
+
+# PID 1's stdout does not reach the serial console; /dev/kmsg always does
+# (dmesg shows it, and the initramfs writes the early ring buffer to
+# /var/log/m2582-boot.log before handing over when that file exists).
+log() { printf 'arch-init: %s\n' "$*" >"$KMSG" 2>/dev/null; }
+
+log "stage 1 start pid=$$"
+
+# ---------------------------------------------------------------------------
+# 1. /init already ran switch_root, so there is nothing to pivot here.
+cd / || exit 1
+log 'using root handed over by initramfs switch_root'
+
+# ---------------------------------------------------------------------------
+# 2. hand over to systemd, or to a login shell.
+#
+# /etc/arch-init-systemd exists -> exec systemd. That switch is what a
+# verified install ends up with, and it needs no reflash either.
+# Three-strikes guard: /etc/arch-init-state counts how many times systemd has
+# been tried. arch-init-ok.service deletes it once multi-user is reached; if
+# two attempts in a row never got that far, systemd does not work on this board
+# and stage 1 falls back to the shell instead of dying inside it every boot.
+STATE=/etc/arch-init-state
+if [ -e /etc/arch-init-systemd ]; then
+	tries=$(cat "$STATE" 2>/dev/null || echo 0)
+	if [ "${tries:-0}" -ge 2 ]; then
+		log "systemd failed to reach multi-user $tries times, falling back to the shell (remove $STATE to retry)"
+	else
+		echo $((tries + 1)) >"$STATE"
+		sync
+		log "handing over to systemd (try $((tries + 1)))"
+		exec /usr/lib/systemd/systemd
+		log '!!! exec /usr/lib/systemd/systemd returned'
+	fi
+fi
+
+# Stage 1 login. agetty does setsid + TIOCSCTTY itself, so no extra wrapper is
+# needed; the loop exists because agetty returns as soon as its shell exits and
+# PID 1 must not die.
+log "handing over to agetty on $TTY (remove /etc/arch-init-systemd to stay here)"
+while :; do
+	if [ ! -c "$TTY" ]; then
+		sleep 1
+		continue
+	fi
+	/usr/bin/agetty --autologin root --noclear 115200 ttyGS0 linux
+	sleep 1
+done

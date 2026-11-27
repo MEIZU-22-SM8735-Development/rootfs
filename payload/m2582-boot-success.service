@@ -1,0 +1,15 @@
+[Unit]
+Description=Mark the current M2582 boot slot successful
+After=local-fs.target systemd-udev-trigger.service
+# The initramfs /init copies qbootctl into /usr/local/bin; without it ABL's
+# per-slot retry counter (7 attempts) eventually marks the slot unbootable.
+ConditionFileIsExecutable=/usr/local/bin/qbootctl
+
+[Service]
+Type=oneshot
+ExecStartPre=-/usr/bin/udevadm settle --timeout=10
+ExecStart=/usr/local/bin/qbootctl -m
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

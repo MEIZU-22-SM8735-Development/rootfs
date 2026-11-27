@@ -1,0 +1,11 @@
+[Unit]
+Description=D-Bus User Message Bus
+Documentation=man:dbus-daemon(1)
+Requires=dbus.socket
+After=dbus.socket
+
+[Service]
+Type=notify
+Sockets=dbus.socket
+ExecStart=/usr/bin/dbus-daemon --session --address=systemd: --nofork --nopidfile --systemd-activation --syslog-only
+ExecReload=/bin/kill -HUP $MAINPID

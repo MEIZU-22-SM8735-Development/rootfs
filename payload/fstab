@@ -1,0 +1,12 @@
+# /etc/fstab -- M2582
+#
+# The initramfs /init is what actually mounts the root filesystem (it picks the
+# partition whose GPT name is "linux" and mounts it read-write). This fstab
+# only makes systemd remount the root the way it is declared, and gives mount(8)
+# and df(1) something correct to report.
+#
+# PARTLABEL rather than a device path on purpose: the partition is expected to
+# be grown into the space the Android data partition used to occupy, and a GPT
+# edit can renumber the partition while keeping its name. The name "linux" is
+# the one install.sh and the initramfs both require.
+PARTLABEL=linux	/	ext4	rw,noatime	0	1

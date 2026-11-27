@@ -1,0 +1,20 @@
+[Unit]
+Description=D-Bus System Message Bus
+Documentation=man:dbus-daemon(1)
+DefaultDependencies=no
+Requires=dbus.socket
+After=dbus.socket
+Before=basic.target shutdown.target
+Conflicts=shutdown.target
+
+[Service]
+Type=notify
+Sockets=dbus.socket
+# Reuse PID 1's listener. Binding the path again strands early clients,
+# including logind, on a different socket with the same pathname.
+ExecStart=/usr/bin/dbus-daemon --system --address=systemd: --nofork --nopidfile --systemd-activation --syslog-only
+ExecReload=/bin/kill -HUP $MAINPID
+OOMScoreAdjust=-900
+
+[Install]
+WantedBy=multi-user.target

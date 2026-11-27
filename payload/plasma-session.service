@@ -1,0 +1,44 @@
+[Unit]
+Description=KDE Plasma 6 (Wayland) autologin session
+Documentation=man:startplasma-wayland(1)
+After=systemd-user-sessions.service systemd-logind.service dbus.service user@@SESSION_UID@.service
+Wants=dbus.service systemd-logind.service user@@SESSION_UID@.service
+# The panel's VT is tty1; the serial console stays on ttyGS0 and is untouched.
+Conflicts=getty@tty1.service
+Before=plasma-brightness.service
+
+[Service]
+Type=simple
+User=M2582
+PAMName=login
+TTYPath=/dev/tty1
+TTYReset=yes
+TTYVHangup=yes
+UtmpIdentifier=tty1
+UtmpMode=user
+Environment=HOME=/home/M2582
+Environment=XDG_RUNTIME_DIR=/run/user/@SESSION_UID@
+Environment=XDG_SESSION_TYPE=wayland
+Environment=XDG_SESSION_CLASS=user
+Environment=XDG_SESSION_DESKTOP=KDE
+Environment=XDG_CURRENT_DESKTOP=KDE
+Environment=XDG_SEAT=seat0
+Environment=XDG_VTNR=1
+Environment=DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/@SESSION_UID@/bus
+Environment=DESKTOP_SESSION=plasma
+Environment=KWIN_DRM_NO_MODIFIERS=1
+Environment=QT_QPA_PLATFORM=wayland
+Environment=LANG=C.UTF-8
+# PAM registers the graphical session on seat0/VT1. KWin and PowerDevil
+# need that session for device ownership and logind's power-key inhibitor.
+ExecStartPre=+/usr/bin/chvt 1
+ExecStartPre=-/bin/rm -f /run/user/@SESSION_UID@/wayland-0 /run/user/@SESSION_UID@/wayland-0.lock
+ExecStart=/usr/bin/startplasma-wayland
+Restart=on-failure
+RestartSec=3
+StandardInput=tty
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,71 @@
+--- pristine/mesa-26.1.6/src/freedreno/common/freedreno_devices.py	2026-07-30 01:31:27.000000000 +0800
++++ mesa-26.1.6/src/freedreno/common/freedreno_devices.py	2026-10-07 02:53:05.112628274 +0800
+@@ -1423,6 +1423,57 @@
+         raw_magic_regs = a8xx_base_raw_magic_regs,
+     ))
+ 
++# gen8_6_0 -- Adreno 825 (Meizu 22 / M2582).
++#
++# Upstream has no entry for this part: freedreno_devices.py contains no "825"
++# in 26.1.6, 26.2 or main, so fd_pipe_new2() rejects it ("unsupported GPU id
++# 0x0 / chip id 0xffff44030020") and the loader quietly falls back to llvmpipe.
++# The properties below are the ones the mesa-unified fork publishes for gen8_6_0
++# (branch turnip/gen8), which is what the community builds that do drive an 825
++# are based on.
++#
++# Two ids, because the same part is reported two ways: Android/KGSL reports the
++# bare 0x44030000, while mainline msm adds the slice count in bits 7:4
++# (a8xx_gpu.c) and the fuse field in bits 47:32 -- 0xffff on this board, whose
++# speedbin cell is unprogrammed -- and so reports 0xffff44030020.  The second
++# entry uses Mesa's own fuse and patch wildcards to match any slice/fuse
++# combination of this part.
++add_gpus([
++        GPUId(chip_id=0x44030000, name="Adreno (TM) 825"), # KGSL
++        GPUId(chip_id=0xffff440300ff, name="Adreno (TM) 825"), # msm
++    ], A6xxGPUInfo(
++        CHIP.A8XX,
++        [a7xx_base, a7xx_gen3, a8xx_base, a8xx_gen1, GPUProps(
++            gmem_ccu_color_cache_fraction = CCUColorCacheFraction.HALF.value,
++            gmem_per_ccu_color_cache_size = 128 * 1024,
++            gmem_ccu_depth_cache_fraction = CCUColorCacheFraction.HALF.value,
++            gmem_per_ccu_depth_cache_size = 128 * 1024,
++
++            sysmem_ccu_color_cache_fraction = CCUColorCacheFraction.FULL.value,
++            sysmem_per_ccu_color_cache_size = 128 * 1024,
++            sysmem_ccu_depth_cache_fraction = CCUColorCacheFraction.THREE_QUARTER.value,
++            sysmem_per_ccu_depth_cache_size = 96 * 1024,
++
++            gmem_vpc_attr_buf_size = 49152,
++            gmem_vpc_pos_buf_size = 24576,
++            gmem_vpc_bv_pos_buf_size = 32768,
++
++            shading_rate_matches_vk = True,
++        )],
++        num_ccu = 4,
++        num_slices = 2,
++        tile_align_w = 64,
++        tile_align_h = 32,
++        tile_max_w = 16416,
++        tile_max_h = 16384,
++        num_vsc_pipes = 32,
++        cs_shared_mem_size = 64 * 1024,
++        wave_granularity = 2,
++        fibers_per_sp = 128 * 2 * 16,
++        magic_regs = dict(),
++        raw_magic_regs = a8xx_base_raw_magic_regs,
++    ))
++
+ add_gpus([
+         GPUId(chip_id=0xffff44050A31, name="Adreno (TM) 840"),
+     ], A6xxGPUInfo(
+--- pristine/mesa-26.1.6/src/gallium/drivers/freedreno/freedreno_screen.c	2026-07-30 01:31:27.000000000 +0800
++++ mesa-26.1.6/src/gallium/drivers/freedreno/freedreno_screen.c	2026-10-07 02:53:05.111948538 +0800
+@@ -779,8 +779,6 @@
+ {
+    const uint64_t all_modifiers[] = {
+       DRM_FORMAT_MOD_LINEAR,
+-      DRM_FORMAT_MOD_QCOM_COMPRESSED,
+-      DRM_FORMAT_MOD_QCOM_TILED3,
+    };
+ 
+    int num = 0;

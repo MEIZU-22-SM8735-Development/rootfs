@@ -1,0 +1,77 @@
+--- a/src/freedreno/common/freedreno_devices.py
++++ b/src/freedreno/common/freedreno_devices.py
+@@ -1485,5 +1485,39 @@
+         raw_magic_regs = a8xx_base_raw_magic_regs,
+     ))
+ 
++# gen8_6_0 -- Adreno 825 (Meizu 22 / M2582).
++#
++# Upstream 26.2.6 has no entry for this part: the device table lists 810, 829,
++# 830, 840, X2-85 and X2-90, so fd_dev_info() rejects the 825 and the loader
++# silently falls back to llvmpipe.  The properties below are the ones the
++# mesa-unified fork publishes for gen8_6_0 (branch turnip/gen8): a two-slice
++# part with four CCUs, 64x32 tiles and 64 KiB of compute shared memory.
++#
++# Two ids, because the same part is reported two ways: Android/KGSL reports the
++# bare 0x44030000, while mainline msm adds the slice count in bits 7:4 and the
++# fuse field in bits 47:32 -- 0xffff on this board, whose speedbin cell is
++# unprogrammed -- and so reports 0xffff44030020.  The second entry uses Mesa's
++# own fuse and patch wildcards (freedreno_dev_info.c: dev_id_compare) so any
++# slice/fuse combination of this part matches.
++add_gpus([
++        GPUId(chip_id=0x44030000, name="Adreno (TM) 825"), # KGSL
++        GPUId(chip_id=0xffff440300ff, name="Adreno (TM) 825"), # msm
++    ], A6xxGPUInfo(
++        CHIP.A8XX,
++        [a7xx_base, a7xx_gen3, a8xx_base, a8xx_gen1],
++        num_ccu = 4,
++        num_slices = 2,
++        tile_align_w = 64,
++        tile_align_h = 32,
++        tile_max_w = 16416,
++        tile_max_h = 16384,
++        num_vsc_pipes = 32,
++        cs_shared_mem_size = 64 * 1024,
++        wave_granularity = 2,
++        fibers_per_sp = 128 * 2 * 16,
++        magic_regs = dict(),
++        raw_magic_regs = a8xx_base_raw_magic_regs,
++    ))
++
+ if __name__ == "__main__":
+     main()
+--- a/src/gallium/drivers/freedreno/freedreno_screen.c
++++ b/src/gallium/drivers/freedreno/freedreno_screen.c
+@@ -813,8 +813,9 @@
+ {
+    const uint64_t all_modifiers[] = {
+       DRM_FORMAT_MOD_LINEAR,
+-      DRM_FORMAT_MOD_QCOM_COMPRESSED,
+-      DRM_FORMAT_MOD_QCOM_TILED3,
++      /* M2582: UBWC/TILED3 presented, then rendered garbled on this board's
++       * display path.  kwin allocates whatever modifier this reports, so only
++       * LINEAR is advertised until the UBWC path is trusted end to end. */
+    };
+ 
+    int num = 0;
+--- a/src/gallium/drivers/freedreno/freedreno_resource.c
++++ b/src/gallium/drivers/freedreno/freedreno_resource.c
+@@ -1280,6 +1280,18 @@
+    const bool can_implicit = has_implicit_modifier(modifiers, count);
+    const bool can_explicit = has_explicit_modifier(modifiers, count);
+ 
++   /* Match the LINEAR-only dma-buf modifier advertisement.  An implicit
++    * modifier alongside LINEAR must not allow exported buffers to become
++    * UBWC/TILED3: EGL consumers cannot attach those unadvertised layouts to
++    * a framebuffer.  Private GPU resources can still use tiled layouts.
++    */
++   if (tmpl->bind & PIPE_BIND_SHARED) {
++      if (!can_implicit &&
++          !drm_find_modifier(DRM_FORMAT_MOD_LINEAR, modifiers, count))
++         return FD_LAYOUT_ERROR;
++      return FD_LAYOUT_LINEAR;
++   }
++
+    /* First, find all the conditions which would force us to linear */
+    if (!screen->tile_mode)
+       return FD_LAYOUT_LINEAR;
