@@ -56,17 +56,11 @@ ln -sf /etc/systemd/system/dbus.service \
 	/etc/systemd/system/multi-user.target.wants/dbus.service
 
 # Boot straight into KDE through proper units, not an ad-hoc script.
-# plasma-brightness sets the backlight to 150 (user limit is 320) after the
-# session starts, because a brightness write before the panel has been prepared
-# fails with -EINVAL.
 sh "$R/m2582-user-setup.sh" "$R"
 install -m 644 "$R/plasma-session.service" /etc/systemd/system/plasma-session.service
-install -m 644 "$R/plasma-brightness.service" /etc/systemd/system/plasma-brightness.service
 ln -sf /etc/systemd/system/plasma-session.service \
 	/etc/systemd/system/multi-user.target.wants/plasma-session.service
-ln -sf /etc/systemd/system/plasma-brightness.service \
-	/etc/systemd/system/multi-user.target.wants/plasma-brightness.service
-say 'plasma-session (KDE at boot) and plasma-brightness (backlight 150) enabled'
+say 'plasma-session (KDE at boot) enabled'
 
 echo '== setup: stage 1 failure guard and boot-slot marking'
 # arch-init-ok deletes /etc/arch-init-state once systemd reaches multi-user;

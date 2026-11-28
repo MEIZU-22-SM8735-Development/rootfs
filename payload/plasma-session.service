@@ -5,7 +5,6 @@ After=systemd-user-sessions.service systemd-logind.service dbus.service user@@SE
 Wants=dbus.service systemd-logind.service user@@SESSION_UID@.service
 # The panel's VT is tty1; the serial console stays on ttyGS0 and is untouched.
 Conflicts=getty@tty1.service
-Before=plasma-brightness.service
 
 [Service]
 Type=simple
