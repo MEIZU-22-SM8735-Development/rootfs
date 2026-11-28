@@ -19,16 +19,25 @@ options. The DSP graph is deliberately limited to one frontend and DP0.
 
 ## Building the topology
 
-`MEIZU-22-DP-tplg.bin` is a build product, so it is not committed here: it is
-generated from `MEIZU-22-DP.m4` by the topology compiler. The shared macros are
-from https://github.com/linux-msm/audioreach-topology, revision
-`d6bb205aca5f4b8fa6b2f44cf8b5f6a081cbf037`; keep that license with the tree you
-compile in.
+`MEIZU-22-DP-tplg.bin` is a build product, so it is not committed here, and no
+build script is shipped: generate it with the ALSA topology compiler. The
+template needs `m4` and `alsa-utils` (`alsatplg`, which links `libatopology`),
+plus the AudioReach macros at the revision this template was written against.
 
 ```sh
-# from the workspace root, with the tools repository checked out next to this one
-python3 ../tools/build_dp_audio_topology.py
+git clone https://github.com/linux-msm/audioreach-topology
+git -C audioreach-topology checkout d6bb205aca5f4b8fa6b2f44cf8b5f6a081cbf037
+
+# the template is m4, not cpp: -I points at the macro checkout
+m4 -I audioreach-topology MEIZU-22-DP.m4 > MEIZU-22-DP-tplg.conf
+alsatplg -c MEIZU-22-DP-tplg.conf -o MEIZU-22-DP-tplg.bin
+head -c 4 MEIZU-22-DP-tplg.bin        # CoSA
 ```
+
+Keep the AudioReach licence with the tree you compile in (BSD-3-Clause, see
+`COPYING.topology`); the compiled blob carries it. `MEIZU-22-DP-tplg.json` is the
+record of the blob that was validated - macro revision, template and topology
+sha256, size - so refresh it with `sha256sum` when you rebuild the blob.
 
 The external backend stream `DISPLAY_PORT_RX_0 Playback` is created by the
 kernel DAI and is intentionally not defined as another frontend in the topology.
